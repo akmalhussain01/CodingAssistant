@@ -3,12 +3,19 @@ import { useRef, useState } from "react";
 const API = "http://localhost:8000";
 const SESSION_ID = "default";
 
+type Step = {
+  tool: string;
+  arguments: Record<string, unknown>;
+  result: string;
+};
+
 type Message = {
   id: number;
-  text: string; // what you said
+  text: string;
   time: string;
-  reply?: string; // what the assistant answered
-  thinking: boolean; // waiting for the assistant
+  reply?: string;
+  steps?: Step[];
+  thinking: boolean;
   replyError?: string;
 };
 
@@ -16,7 +23,16 @@ function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export default function VoiceInput() {
+function stepTarget(s: Step): string {
+  const a = s.arguments;
+  return String(a.path ?? a.command ?? "");
+}
+
+export default function VoiceInput({
+  onWorkspaceChange,
+}: {
+  onWorkspaceChange?: () => void;
+}) {
   const [recording, setRecording] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false); // speech -> text
   const [messages, setMessages] = useState<Message[]>([]);
@@ -118,10 +134,12 @@ export default function VoiceInput() {
         const err: { detail?: string } = await res.json().catch(() => ({}));
         throw new Error(err.detail || res.statusText);
       }
-      const data: { reply: string } = await res.json();
-      updateMessage(id, { reply: data.reply, thinking: false });
+      const data: { reply: string; steps: Step[] } = await res.json();
+      updateMessage(id, { reply: data.reply, steps: data.steps, thinking: false });
     } catch (e) {
       updateMessage(id, { thinking: false, replyError: errorMessage(e) });
+    } finally {
+      onWorkspaceChange?.(); // refresh the file panel
     }
   }
 
@@ -210,6 +228,22 @@ export default function VoiceInput() {
                   <p className="mt-1 whitespace-pre-wrap text-base leading-relaxed text-slate-100">
                     {m.reply || "(no answer)"}
                   </p>
+
+                  {/* Render tool steps if they exist */}
+                  {m.steps && m.steps.length > 0 && (
+                    <div className="mt-3 space-y-1 border-t border-slate-700 pt-3">
+                      {m.steps.map((st, i) => (
+                        <details key={i} className="text-xs text-slate-400">
+                          <summary className="cursor-pointer select-none">
+                            🛠 {st.tool} <span className="text-slate-500">{stepTarget(st)}</span>
+                          </summary>
+                          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded bg-slate-900 p-2 text-slate-300">
+                            {st.result}
+                          </pre>
+                        </details>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
