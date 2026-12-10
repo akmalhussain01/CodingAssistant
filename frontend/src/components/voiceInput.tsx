@@ -23,6 +23,19 @@ function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+function lastWrittenPath(steps: Step[]): string | null {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const st = steps[i];
+    if (
+      (st.tool === "write_file" || st.tool === "replace_in_file") &&
+      typeof st.arguments.path === "string"
+    ) {
+      return st.arguments.path;
+    }
+  }
+  return null;
+}
+
 function stepTarget(s: Step): string {
   const a = s.arguments;
   return String(a.path ?? a.command ?? "");
@@ -31,7 +44,7 @@ function stepTarget(s: Step): string {
 export default function VoiceInput({
   onWorkspaceChange,
 }: {
-  onWorkspaceChange?: () => void;
+  onWorkspaceChange?: (openPath: string | null) => void;
 }) {
   const [recording, setRecording] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false); // speech -> text
@@ -124,6 +137,7 @@ export default function VoiceInput({
       setLoading(false);
     }
 
+    let openPath: string | null = null;
     try {
       const res = await fetch(`${API}/api/chat`, {
         method: "POST",
@@ -135,11 +149,16 @@ export default function VoiceInput({
         throw new Error(err.detail || res.statusText);
       }
       const data: { reply: string; steps: Step[] } = await res.json();
-      updateMessage(id, { reply: data.reply, steps: data.steps, thinking: false });
+      openPath = lastWrittenPath(data.steps);
+      updateMessage(id, {
+        reply: data.reply,
+        steps: data.steps,
+        thinking: false,
+      });
     } catch (e) {
       updateMessage(id, { thinking: false, replyError: errorMessage(e) });
     } finally {
-      onWorkspaceChange?.(); // refresh the file panel
+      onWorkspaceChange?.(openPath); // refresh the file panel and open the file
     }
   }
 
@@ -235,7 +254,10 @@ export default function VoiceInput({
                       {m.steps.map((st, i) => (
                         <details key={i} className="text-xs text-slate-400">
                           <summary className="cursor-pointer select-none">
-                            🛠 {st.tool} <span className="text-slate-500">{stepTarget(st)}</span>
+                            🛠 {st.tool}{" "}
+                            <span className="text-slate-500">
+                              {stepTarget(st)}
+                            </span>
                           </summary>
                           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded bg-slate-900 p-2 text-slate-300">
                             {st.result}

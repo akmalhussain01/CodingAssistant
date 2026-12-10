@@ -1,9 +1,9 @@
 import { useState } from "react";
 import VoiceInput from "./components/voiceInput";
-import Workspace from "./Workspace";
+import Workspace, { type Refresh } from "./Workspace";
 
 export default function App() {
-  const [refreshKey, setRefreshKey] = useState<number>(0);
+  const [refresh, setRefresh] = useState<Refresh>({ key: 0, path: null });
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100">
@@ -18,9 +18,13 @@ export default function App() {
         </header>
 
         <div className="grid flex-1 gap-6 lg:grid-cols-[1fr_380px]">
-          <VoiceInput onWorkspaceChange={() => setRefreshKey((k) => k + 1)} />
+          <VoiceInput
+            onWorkspaceChange={(path) =>
+              setRefresh((r) => ({ key: r.key + 1, path }))
+            }
+          />
           <div className="lg:sticky lg:top-6 lg:self-start">
-            <Workspace refreshKey={refreshKey} />
+            <Workspace refresh={refresh} />
           </div>
         </div>
       </div>

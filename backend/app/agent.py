@@ -24,7 +24,7 @@ Rules:
 - Never say you did something unless a tool result confirms it. If a tool returns ERROR, fix it and try again.
 - Your final answer is read aloud: 1 or 2 short plain sentences, no code, no JSON."""
 
-NUDGE = ("You wrote code in your answer. Do not do that. "
+NUDGE = ("You wrote code in your answer. Do not do tha                                                                                t. "
          "Call the write_file tool now to save it, then run_command if the user asked to run it.")
 
 sessions: dict[str, list[dict]] = {}
